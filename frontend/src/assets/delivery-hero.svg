@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="760" viewBox="0 0 900 760" fill="none">
+  <rect width="900" height="760" rx="34" fill="#FFBD69"/>
+  <circle cx="818" cy="46" r="72" fill="#F9FAFB" stroke="#0C2017" stroke-opacity=".18"/>
+  <path d="M762 46h112M818-10v112M780 7l76 78M856 7l-76 78" stroke="#D1D5DB" stroke-width="10" opacity=".7"/>
+  <rect x="312" y="122" width="287" height="436" rx="24" fill="#0B1F2A"/>
+  <rect x="330" y="145" width="251" height="374" rx="16" fill="#FF4C5A"/>
+  <rect x="394" y="124" width="128" height="11" rx="5.5" fill="#2C73FF"/>
+  <path d="M168 472l142-66 31 78-125 77-74-25 26-64z" fill="#CBB66B"/>
+  <path d="M168 472l74 30 99-18-31-78-142 66z" fill="#E3CE7C"/>
+  <path d="M142 537l91 29 108-82" stroke="#F2F4F7" stroke-width="18" stroke-linecap="round"/>
+  <path d="M348 431c38-8 95-10 125 6 35 19 70 72 96 74 37 2 51-46 26-75-16-18-42-21-69-17-24 3-46-53-84-66-21-7-47-8-76-4l-18 82z" fill="#E11D2E"/>
+  <path d="M334 469h198c34 0 62 28 62 62v10H296v-34c0-21 17-38 38-38z" fill="#EF233C"/>
+  <path d="M307 532h309" stroke="#F9FAFB" stroke-width="13" stroke-linecap="round"/>
+  <path d="M332 554h254" stroke="#EF233C" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="325" cy="566" r="55" fill="#111827"/>
+  <circle cx="325" cy="566" r="30" fill="#2F3640"/>
+  <circle cx="582" cy="566" r="61" fill="#111827"/>
+  <circle cx="582" cy="566" r="34" fill="#2F3640"/>
+  <path d="M454 353l70-62 45 25-50 103" stroke="#E5E7EB" stroke-width="21" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M501 299l64-28" stroke="#0C2017" stroke-width="13" stroke-linecap="round"/>
+  <circle cx="583" cy="258" r="24" fill="#F4F7FB"/>
+  <path d="M579 232c25 7 38 28 35 43l-53-14c3-19 8-28 18-29z" fill="#FFE900"/>
+  <circle cx="226" cy="349" r="43" fill="#F8FAFC"/>
+  <circle cx="655" cy="249" r="42" fill="#F8FAFC"/>
+  <circle cx="345" cy="86" r="25" fill="#F8FAFC"/>
+  <circle cx="730" cy="438" r="20" fill="#F8FAFC"/>
+  <circle cx="752" cy="570" r="37" fill="#F8FAFC"/>
+  <circle cx="116" cy="503" r="14" fill="#F8FAFC"/>
+  <defs>
+    <linearGradient id="ball" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#fff"/>
+      <stop offset="1" stop-color="#d7b7ff"/>
+    </linearGradient>
+  </defs>
+  <circle cx="226" cy="349" r="43" fill="url(#ball)" opacity=".85"/>
+  <circle cx="655" cy="249" r="42" fill="url(#ball)" opacity=".85"/>
+  <circle cx="345" cy="86" r="25" fill="url(#ball)" opacity=".85"/>
+  <circle cx="730" cy="438" r="20" fill="url(#ball)" opacity=".85"/>
+  <circle cx="752" cy="570" r="37" fill="url(#ball)" opacity=".85"/>
+</svg>

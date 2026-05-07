@@ -178,7 +178,7 @@ export default function AdminDashboard() {
           </div>
           <div className="rounded-2xl bg-sage p-4 text-jungle dark:bg-white/10 dark:text-mint">
             <p className="font-black">Live rerouting</p>
-            <p className="mt-2 text-sm">Mapbox traffic routes are drawn from driver to warehouse pickup to customer drop.</p>
+            <p className="mt-2 text-sm">OpenStreetMap route previews are drawn from driver to warehouse pickup to customer drop.</p>
           </div>
         </div>
       </section>

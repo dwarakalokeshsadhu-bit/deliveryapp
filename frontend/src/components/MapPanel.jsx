@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import mapboxgl from "mapbox-gl";
-import { MapPinned, Navigation, PackageCheck, Route, Warehouse } from "lucide-react";
+import { useEffect, useMemo } from "react";
+import { ExternalLink, MapPinned, Route } from "lucide-react";
 
-mapboxgl.accessToken = import.meta.env.VITE_MAPBOX_TOKEN || "";
+const DEFAULT_CENTER = [80.226, 13.03];
 
 const toPoint = (location) => (
   Number.isFinite(Number(location?.lat)) && Number.isFinite(Number(location?.lng))
@@ -34,11 +33,32 @@ const estimateRouteSummary = (points) => {
   };
 };
 
-const makeMarker = (className, label) => {
-  const el = document.createElement("div");
-  el.className = `grid h-9 w-9 place-items-center rounded-full border-2 border-white text-xs font-black shadow-lg ${className}`;
-  el.textContent = label;
-  return el;
+const makeBounds = (points) => {
+  const validPoints = points.length ? points : [DEFAULT_CENTER];
+  const lngs = validPoints.map(([lng]) => lng);
+  const lats = validPoints.map(([, lat]) => lat);
+  const minLng = Math.min(...lngs);
+  const maxLng = Math.max(...lngs);
+  const minLat = Math.min(...lats);
+  const maxLat = Math.max(...lats);
+  const lngPadding = Math.max((maxLng - minLng) * 0.35, 0.025);
+  const latPadding = Math.max((maxLat - minLat) * 0.35, 0.025);
+
+  return {
+    minLng: minLng - lngPadding,
+    maxLng: maxLng + lngPadding,
+    minLat: minLat - latPadding,
+    maxLat: maxLat + latPadding
+  };
+};
+
+const toPercent = ([lng, lat], bounds) => {
+  const x = ((lng - bounds.minLng) / (bounds.maxLng - bounds.minLng)) * 100;
+  const y = 100 - ((lat - bounds.minLat) / (bounds.maxLat - bounds.minLat)) * 100;
+  return {
+    x: Math.min(96, Math.max(4, x)),
+    y: Math.min(96, Math.max(4, y))
+  };
 };
 
 export default function MapPanel({
@@ -50,10 +70,6 @@ export default function MapPanel({
   showRouteGuide = false,
   onRouteReady
 }) {
-  const mapRef = useRef(null);
-  const containerRef = useRef(null);
-  const [routeSummary, setRouteSummary] = useState(null);
-
   const activeOrder = selectedOrder || orders[0];
   const activeDriver = useMemo(() => {
     if (drivers.length) return drivers[0];
@@ -69,132 +85,55 @@ export default function MapPanel({
       return [pickupPoint, dropPoint].filter(Boolean);
     }
 
-    const points = [];
-    if (driverPoint) points.push(driverPoint);
-    if (pickupPoint) points.push(pickupPoint);
-    if (dropPoint) points.push(dropPoint);
-    return points;
+    return [driverPoint, pickupPoint, dropPoint].filter(Boolean);
   }, [activeDriver, activeOrder, routeMode]);
 
-  const fallbackSummary = useMemo(() => estimateRouteSummary(routePoints), [routePoints]);
-
-  useEffect(() => {
-    setRouteSummary(null);
-    if (!mapboxgl.accessToken && fallbackSummary) onRouteReady?.(fallbackSummary);
-  }, [fallbackSummary, onRouteReady]);
-
-  useEffect(() => {
-    if (!containerRef.current || mapRef.current || !mapboxgl.accessToken) return;
-    mapRef.current = new mapboxgl.Map({
-      container: containerRef.current,
-      style: "mapbox://styles/mapbox/streets-v12",
-      center: [80.226, 13.03],
-      zoom: 11
-    });
-    mapRef.current.addControl(new mapboxgl.NavigationControl(), "top-right");
-  }, []);
-
-  useEffect(() => {
-    if (!mapRef.current) return;
-    const markers = [];
-    const bounds = new mapboxgl.LngLatBounds();
-
+  const allMapPoints = useMemo(() => {
+    const points = [...routePoints];
     drivers.forEach((driver) => {
       const point = toPoint(driver.currentLocation);
-      if (!point) return;
-      bounds.extend(point);
-      markers.push(
-        new mapboxgl.Marker(makeMarker("bg-mint text-jungle", "D"))
-          .setLngLat(point)
-          .setPopup(new mapboxgl.Popup().setText(driver.user?.name || "Driver"))
-          .addTo(mapRef.current)
-      );
+      if (point) points.push(point);
     });
-
     orders.forEach((order) => {
       const pickup = toPoint(order.pickupLocation);
       const drop = toPoint(order.dropLocation);
-      if (pickup) {
-        bounds.extend(pickup);
-        markers.push(
-          new mapboxgl.Marker(makeMarker("bg-jungle text-white", "W"))
-            .setLngLat(pickup)
-            .setPopup(new mapboxgl.Popup().setText(`Warehouse: ${order.pickupLocation.address}`))
-            .addTo(mapRef.current)
-        );
-      }
-      if (drop) {
-        bounds.extend(drop);
-        markers.push(
-          new mapboxgl.Marker(makeMarker("bg-honey text-ink", "C"))
-            .setLngLat(drop)
-            .setPopup(new mapboxgl.Popup().setText(`Drop: ${order.dropLocation.address}`))
-            .addTo(mapRef.current)
-        );
-      }
+      if (pickup) points.push(pickup);
+      if (drop) points.push(drop);
     });
+    return points;
+  }, [drivers, orders, routePoints]);
 
-    if (!bounds.isEmpty()) mapRef.current.fitBounds(bounds, { padding: 70, maxZoom: 13, duration: 700 });
-    return () => markers.forEach((marker) => marker.remove());
-  }, [drivers, orders]);
-
-  useEffect(() => {
-    if (!mapRef.current || routePoints.length < 2) return;
-    const map = mapRef.current;
-    const sourceId = "active-delivery-route";
-
-    const drawRoute = (coordinates) => {
-      const geojson = {
-        type: "Feature",
-        geometry: { type: "LineString", coordinates },
-        properties: {}
-      };
-      if (map.getSource(sourceId)) {
-        map.getSource(sourceId).setData(geojson);
-      } else {
-        map.addSource(sourceId, { type: "geojson", data: geojson });
-        map.addLayer({
-          id: sourceId,
-          type: "line",
-          source: sourceId,
-          paint: { "line-color": "#11563a", "line-width": 5, "line-opacity": 0.9 }
-        });
-      }
-    };
-
-    const updateRoute = async () => {
-      try {
-        const coordinates = routePoints.map((point) => point.join(",")).join(";");
-        const response = await fetch(
-          `https://api.mapbox.com/directions/v5/mapbox/driving-traffic/${coordinates}?geometries=geojson&overview=full&access_token=${mapboxgl.accessToken}`
-        );
-        const data = await response.json();
-        const route = data.routes?.[0];
-        if (!route) throw new Error("No Mapbox route returned");
-        drawRoute(route.geometry.coordinates);
-        const summary = {
-          distanceKm: Number((route.distance / 1000).toFixed(1)),
-          etaMin: Math.max(1, Math.round(route.duration / 60))
-        };
-        setRouteSummary(summary);
-        onRouteReady?.(summary);
-      } catch {
-        drawRoute(routePoints);
-        setRouteSummary(fallbackSummary);
-        if (fallbackSummary) onRouteReady?.(fallbackSummary);
-      }
-    };
-
-    if (map.loaded()) updateRoute();
-    else map.once("load", updateRoute);
-  }, [routePoints, fallbackSummary, onRouteReady]);
-
-  const summary = routeSummary || fallbackSummary;
+  const bounds = useMemo(() => makeBounds(allMapPoints), [allMapPoints]);
+  const summary = useMemo(() => estimateRouteSummary(routePoints), [routePoints]);
   const routeTitle = routeMode === "warehouseToCustomer" ? "Warehouse to customer route" : "Active delivery route";
   const routeOriginLabel = routeMode === "warehouseToCustomer" ? "Start at warehouse" : "Start from driver GPS";
+  const openStreetMapUrl = `https://www.openstreetmap.org/export/embed.html?bbox=${bounds.minLng},${bounds.minLat},${bounds.maxLng},${bounds.maxLat}&layer=mapnik`;
+  const openStreetMapLink = `https://www.openstreetmap.org/?mlat=${activeOrder?.dropLocation?.lat || DEFAULT_CENTER[1]}&mlon=${activeOrder?.dropLocation?.lng || DEFAULT_CENTER[0]}#map=13/${activeOrder?.dropLocation?.lat || DEFAULT_CENTER[1]}/${activeOrder?.dropLocation?.lng || DEFAULT_CENTER[0]}`;
+  const routePath = routePoints.map((point) => {
+    const { x, y } = toPercent(point, bounds);
+    return `${x},${y}`;
+  }).join(" ");
+
+  useEffect(() => {
+    if (summary) onRouteReady?.(summary);
+  }, [summary, onRouteReady]);
+
+  const Marker = ({ point, className, label, title }) => {
+    if (!point) return null;
+    const { x, y } = toPercent(point, bounds);
+    return (
+      <div
+        className={`absolute grid h-9 w-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-white text-xs font-black shadow-soft ${className}`}
+        style={{ left: `${x}%`, top: `${y}%` }}
+        title={title}
+      >
+        {label}
+      </div>
+    );
+  };
 
   const RouteGuide = () => (
-    <div className="grid gap-3 rounded-2xl bg-white/80 p-4 text-jungle shadow-soft backdrop-blur dark:bg-ink/85 dark:text-mint">
+    <div className="grid gap-3 rounded-2xl bg-white/85 p-4 text-jungle shadow-soft backdrop-blur dark:bg-ink/85 dark:text-mint">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <Route size={18} />
@@ -230,64 +169,45 @@ export default function MapPanel({
     </div>
   );
 
-  if (!mapboxgl.accessToken) {
-    return (
-      <div className="rounded-2xl border border-dashed border-jungle/30 bg-sage p-5 text-jungle dark:bg-white/10 dark:text-mint" style={{ minHeight: height }}>
-        <div className="flex h-full min-h-[320px] flex-col justify-between gap-5">
-          <div>
-            <p className="font-black">Map preview mode</p>
-            <p className="mt-2 text-sm">Add `VITE_MAPBOX_TOKEN` for interactive map tiles, traffic routing, and live turn-by-turn paths.</p>
-          </div>
-          <div className="grid gap-4 lg:grid-cols-[.9fr_1.1fr]">
-            <div className="relative min-h-[210px] overflow-hidden rounded-2xl bg-white/65 p-4 dark:bg-ink/70">
-              <div className="absolute left-8 top-8 h-28 w-28 rounded-full border border-jungle/10" />
-              <div className="absolute bottom-7 right-7 h-32 w-32 rounded-full border border-honey/30" />
-              <svg className="absolute inset-0 h-full w-full" viewBox="0 0 320 220" role="img" aria-label={routeTitle}>
-                <path d="M66 152 C108 78, 170 76, 248 62" fill="none" stroke="#11563a" strokeDasharray="10 8" strokeLinecap="round" strokeWidth="8" />
-                <path d="M66 152 C108 78, 170 76, 248 62" fill="none" stroke="#69dc58" strokeLinecap="round" strokeWidth="3" />
-              </svg>
-              <div className="absolute bottom-12 left-9 grid h-11 w-11 place-items-center rounded-full bg-jungle text-xs font-black text-white ring-4 ring-white dark:ring-ink">
-                W
-              </div>
-              <div className="absolute right-10 top-10 grid h-11 w-11 place-items-center rounded-full bg-honey text-xs font-black text-ink ring-4 ring-white dark:ring-ink">
-                C
-              </div>
-              {summary && (
-                <div className="absolute bottom-4 right-4 rounded-xl bg-white/90 px-3 py-2 text-xs font-black text-jungle shadow-soft dark:bg-ink/90 dark:text-mint">
-                  {summary.distanceKm} km / {summary.etaMin} min
-                </div>
-              )}
-            </div>
-            <div className="grid gap-3">
-              {showRouteGuide && <RouteGuide />}
-            <div className="flex items-center gap-3 rounded-2xl bg-white/70 p-4 dark:bg-ink/70">
-              <Navigation size={20} />
-              <div><p className="font-black">Driver</p><p className="text-sm">{activeDriver?.currentLocation?.address || "Waiting for live GPS"}</p></div>
-            </div>
-            <div className="flex items-center gap-3 rounded-2xl bg-white/70 p-4 dark:bg-ink/70">
-              <Warehouse size={20} />
-              <div><p className="font-black">Warehouse / Pickup</p><p className="text-sm">{activeOrder?.pickupLocation?.address || "No pickup selected"}</p></div>
-            </div>
-            <div className="flex items-center gap-3 rounded-2xl bg-white/70 p-4 dark:bg-ink/70">
-              <PackageCheck size={20} />
-              <div><p className="font-black">Customer Drop</p><p className="text-sm">{activeOrder?.dropLocation?.address || "No drop selected"}</p></div>
-            </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-black/5 shadow-soft dark:border-white/10">
-      <div ref={containerRef} style={{ height }} />
+    <div className="relative overflow-hidden rounded-2xl border border-black/5 bg-sage shadow-soft dark:border-white/10 dark:bg-white/10" style={{ minHeight: height }}>
+      <iframe
+        title={routeTitle}
+        src={openStreetMapUrl}
+        className="absolute inset-0 h-full w-full border-0"
+        style={{ minHeight: height }}
+      />
+      <div className="absolute inset-0 bg-white/10 dark:bg-ink/15" />
+      {routePoints.length >= 2 && (
+        <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={routeTitle}>
+          <polyline points={routePath} fill="none" stroke="#11563a" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.8" />
+          <polyline points={routePath} fill="none" stroke="#69dc58" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1" />
+        </svg>
+      )}
+      {drivers.map((driver) => (
+        <Marker key={driver._id || driver.user?.name || "driver"} point={toPoint(driver.currentLocation)} className="bg-mint text-jungle" label="D" title={driver.user?.name || "Driver"} />
+      ))}
+      {orders.map((order) => (
+        <div key={order._id || `${order.pickupLocation?.address}-${order.dropLocation?.address}`}>
+          <Marker point={toPoint(order.pickupLocation)} className="bg-jungle text-white" label="W" title={`Warehouse: ${order.pickupLocation?.address || ""}`} />
+          <Marker point={toPoint(order.dropLocation)} className="bg-honey text-ink" label="C" title={`Customer: ${order.dropLocation?.address || ""}`} />
+        </div>
+      ))}
       {summary && (
         <div className="absolute bottom-4 left-4 flex flex-wrap items-center gap-2 rounded-2xl bg-white/90 px-4 py-3 text-sm font-bold text-jungle shadow-soft backdrop-blur dark:bg-ink/90 dark:text-mint">
           <MapPinned size={16} />
           <span>{summary.distanceKm} km / {summary.etaMin} min ETA</span>
         </div>
       )}
+      <a
+        href={openStreetMapLink}
+        target="_blank"
+        rel="noreferrer"
+        className="absolute bottom-4 right-4 grid h-11 w-11 place-items-center rounded-2xl bg-white/90 text-jungle shadow-soft transition hover:bg-mint dark:bg-ink/90 dark:text-mint"
+        title="Open in OpenStreetMap"
+      >
+        <ExternalLink size={18} />
+      </a>
       {showRouteGuide && (
         <div className="absolute right-4 top-4 w-[min(360px,calc(100%-2rem))]">
           <RouteGuide />

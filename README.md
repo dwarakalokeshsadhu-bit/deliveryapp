@@ -12,7 +12,7 @@ Full-stack MERN delivery platform with role-based dashboards for admins, drivers
 - Socket.io live driver tracking, order updates, notifications, route updates
 - MongoDB models for users, drivers, orders, routes, and notifications
 - AI-style route logic using weighted scoring, delay prediction, workload checks, and route sequencing
-- Vite React frontend with Tailwind CSS, responsive layouts, dark mode, Mapbox integration, charts, and toast notifications
+- Vite React frontend with Tailwind CSS, responsive layouts, dark mode, OpenStreetMap route previews, charts, and toast notifications
 
 ## Project Structure
 
@@ -74,13 +74,7 @@ Backend API: `http://localhost:5001/api`
 
 ## Maps
 
-Add a Mapbox public token in `frontend/.env`:
-
-```env
-VITE_MAPBOX_TOKEN=pk.your_mapbox_token
-```
-
-The UI still runs without a token and shows a clear map setup panel.
+The frontend uses token-free OpenStreetMap embeds for delivery route previews. No Mapbox token or paid map API key is required.
 
 ## Google Authentication
 
@@ -183,7 +177,6 @@ Production frontend environment example:
 ```env
 VITE_API_URL=https://your-api.example.com/api
 VITE_SOCKET_URL=https://your-api.example.com
-VITE_MAPBOX_TOKEN=pk.your_mapbox_token
 ```
 
 ### 5. Seed Production Data
@@ -201,7 +194,7 @@ After seeding, change or remove demo credentials before sharing the app publicly
 - Open `https://your-api.example.com/api/health` and confirm it returns `{ "status": "ok" }`.
 - Open the frontend URL and register or sign in.
 - Test Google sign-in after both URLs are deployed.
-- Add a Mapbox public token to show interactive maps and delivery routes.
+- Confirm delivery route previews load from OpenStreetMap.
 - Confirm backend CORS allows the deployed frontend URL through `CLIENT_URL`.
 
 ## AI Logic
